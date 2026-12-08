@@ -3,45 +3,45 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
+} from "@nestjs/common";
 
-import type { CreateTaskDto } from './dto/create-task.dto';
-import type { UpdateTaskDto } from './dto/update-task.dto';
-import type { Task } from './entities/task.entity';
+import type { CreateTaskDto } from "./dto/create-task.dto";
+import type { UpdateTaskDto } from "./dto/update-task.dto";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class TasksService {
-  private tasks: Task[] = [];
+  constructor(private readonly prisma: PrismaService) {}
 
-  private nextId = 1;
-
-  create(createTaskDto: CreateTaskDto): Task {
+  async create(createTaskDto: CreateTaskDto) {
     const title = createTaskDto.title.trim();
     const course = createTaskDto.course.trim();
 
-    this.ensureUnique(title, course);
+    await this.ensureUnique(title, course);
 
-    const newTask: Task = {
-      id: this.nextId++,
-      title,
-      course,
-      deadline: createTaskDto.deadline,
-      priority: createTaskDto.priority,
-      status: createTaskDto.status ?? 'Belum dikerjakan',
-      createdAt: new Date().toISOString(),
-    };
-
-    this.tasks.push(newTask);
-
-    return newTask;
+    return this.prisma.task.create({
+      data: {
+        title,
+        course,
+        deadline: createTaskDto.deadline,
+        priority: createTaskDto.priority,
+        status: createTaskDto.status ?? "Belum dikerjakan",
+      },
+    });
   }
 
-  findAll(): Task[] {
-    return [...this.tasks];
+  async findAll() {
+    return this.prisma.task.findMany({
+      orderBy: {
+        id: "asc",
+      },
+    });
   }
 
-  findOne(id: number): Task {
-    const task = this.tasks.find((item) => item.id === id);
+  async findOne(id: number) {
+    const task = await this.prisma.task.findUnique({
+      where: { id },
+    });
 
     if (!task) {
       throw new NotFoundException(
@@ -52,11 +52,8 @@ export class TasksService {
     return task;
   }
 
-  update(
-    id: number,
-    updateTaskDto: UpdateTaskDto,
-  ): Task {
-    const existingTask = this.findOne(id);
+  async update(id: number, updateTaskDto: UpdateTaskDto) {
+    const existingTask = await this.findOne(id);
 
     const title =
       updateTaskDto.title?.trim() ?? existingTask.title;
@@ -64,31 +61,26 @@ export class TasksService {
     const course =
       updateTaskDto.course?.trim() ?? existingTask.course;
 
-    this.ensureUnique(title, course, id);
+    await this.ensureUnique(title, course, id);
 
-    const updatedTask: Task = {
-      ...existingTask,
-      ...updateTaskDto,
-      title,
-      course,
-    };
-
-    this.tasks = this.tasks.map((item) =>
-      item.id === id ? updatedTask : item,
-    );
-
-    return updatedTask;
+    return this.prisma.task.update({
+      where: { id },
+      data: {
+        title,
+        course,
+        deadline: updateTaskDto.deadline ?? existingTask.deadline,
+        priority: updateTaskDto.priority ?? existingTask.priority,
+        status: updateTaskDto.status ?? existingTask.status,
+      },
+    });
   }
 
-  remove(id: number): {
-    message: string;
-    deletedTask: Task;
-  } {
-    const task = this.findOne(id);
+  async remove(id: number) {
+    const task = await this.findOne(id);
 
-    this.tasks = this.tasks.filter(
-      (item) => item.id !== id,
-    );
+    await this.prisma.task.delete({
+      where: { id },
+    });
 
     return {
       message: `Tugas "${task.title}" berhasil dihapus.`,
@@ -96,21 +88,33 @@ export class TasksService {
     };
   }
 
-  private ensureUnique(
+  private async ensureUnique(
     title: string,
     course: string,
     excludedId?: number,
-  ): void {
-    const duplicate = this.tasks.some(
-      (task) =>
-        task.id !== excludedId &&
-        task.title.toLowerCase() === title.toLowerCase() &&
-        task.course.toLowerCase() === course.toLowerCase(),
-    );
+  ): Promise<void> {
+    const duplicate = await this.prisma.task.findFirst({
+      where: {
+        title: {
+          equals: title,
+          mode: "insensitive",
+        },
+        course: {
+          equals: course,
+          mode: "insensitive",
+        },
+        ...(excludedId !== undefined
+          ? { id: { not: excludedId } }
+          : {}),
+      },
+      select: {
+        id: true,
+      },
+    });
 
     if (duplicate) {
       throw new ConflictException(
-        'Tugas dengan judul dan mata kuliah tersebut sudah terdaftar.',
+        "Tugas dengan judul dan mata kuliah tersebut sudah terdaftar.",
       );
     }
   }

@@ -1,0 +1,20 @@
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Task {
+  id        Int      @id @default(autoincrement())
+  title     String
+  course    String
+  deadline  String
+  priority  String
+  status    String   @default("Belum dikerjakan")
+  createdAt DateTime @default(now())
+}
