@@ -13,11 +13,11 @@ import { PrismaService } from "../prisma/prisma.service";
 export class TasksService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(createTaskDto: CreateTaskDto) {
+  async create(createTaskDto: CreateTaskDto, userId: number) {
     const title = createTaskDto.title.trim();
     const course = createTaskDto.course.trim();
 
-    await this.ensureUnique(title, course);
+    await this.ensureUnique(title, course, userId);
 
     return this.prisma.task.create({
       data: {
@@ -26,21 +26,21 @@ export class TasksService {
         deadline: createTaskDto.deadline,
         priority: createTaskDto.priority,
         status: createTaskDto.status ?? "Belum dikerjakan",
+        userId,
       },
     });
   }
 
-  async findAll() {
+  async findAll(userId: number) {
     return this.prisma.task.findMany({
-      orderBy: {
-        id: "asc",
-      },
+      where: { userId },
+      orderBy: { id: "asc" },
     });
   }
 
-  async findOne(id: number) {
-    const task = await this.prisma.task.findUnique({
-      where: { id },
+  async findOne(id: number, userId: number) {
+    const task = await this.prisma.task.findFirst({
+      where: { id, userId },
     });
 
     if (!task) {
@@ -52,8 +52,12 @@ export class TasksService {
     return task;
   }
 
-  async update(id: number, updateTaskDto: UpdateTaskDto) {
-    const existingTask = await this.findOne(id);
+  async update(
+    id: number,
+    updateTaskDto: UpdateTaskDto,
+    userId: number,
+  ) {
+    const existingTask = await this.findOne(id, userId);
 
     const title =
       updateTaskDto.title?.trim() ?? existingTask.title;
@@ -61,10 +65,10 @@ export class TasksService {
     const course =
       updateTaskDto.course?.trim() ?? existingTask.course;
 
-    await this.ensureUnique(title, course, id);
+    await this.ensureUnique(title, course, userId, id);
 
     return this.prisma.task.update({
-      where: { id },
+      where: { id, userId },
       data: {
         title,
         course,
@@ -75,11 +79,11 @@ export class TasksService {
     });
   }
 
-  async remove(id: number) {
-    const task = await this.findOne(id);
+  async remove(id: number, userId: number) {
+    const task = await this.findOne(id, userId);
 
     await this.prisma.task.delete({
-      where: { id },
+      where: { id, userId },
     });
 
     return {
@@ -91,10 +95,12 @@ export class TasksService {
   private async ensureUnique(
     title: string,
     course: string,
+    userId: number,
     excludedId?: number,
   ): Promise<void> {
     const duplicate = await this.prisma.task.findFirst({
       where: {
+        userId,
         title: {
           equals: title,
           mode: "insensitive",
@@ -107,9 +113,7 @@ export class TasksService {
           ? { id: { not: excludedId } }
           : {}),
       },
-      select: {
-        id: true,
-      },
+      select: { id: true },
     });
 
     if (duplicate) {
