@@ -1,7 +1,8 @@
+
 import fotoProfil from "../assets/profile.jpg";
 import logo from "../assets/studyflow-logo.png";
 
-function AppHeader() {
+function AppHeader({ user, onLogout }) {
   return (
     <header className="app-header">
       <div className="header-inner">
@@ -27,13 +28,21 @@ function AppHeader() {
         <div className="profile">
           <img
             src={fotoProfil}
-            alt="Foto profil Muhammad Akbar Ivanka"
+            alt="Foto profil pengguna"
             className="profile-avatar-image"
           />
 
           <span className="profile-name">
-            Muhammad Akbar Ivanka
+            {user?.name || "Pengguna StudyFlow"}
           </span>
+
+          <button
+            type="button"
+            className="logout-button"
+            onClick={onLogout}
+          >
+            Keluar
+          </button>
         </div>
       </div>
     </header>

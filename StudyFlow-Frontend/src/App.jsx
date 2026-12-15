@@ -1,19 +1,26 @@
+
 import { useEffect, useState } from "react";
 
 import AppHeader from "./components/AppHeader";
+import AuthPage from "./components/AuthPage";
 import SummaryCards from "./components/SummaryCards";
 import TaskForm from "./components/TaskForm";
 import TaskFilter from "./components/TaskFilter";
 import TaskList from "./components/TaskList";
 
-const API_URL = "http://localhost:3000/tasks";
+const API_URL = "http://localhost:3000";
+const TOKEN_KEY = "studyflow_access_token";
+const USER_KEY = "studyflow_user";
 
-async function apiRequest(endpoint, options = {}) {
-  const response = await fetch(`${API_URL}${endpoint}`, {
+async function apiRequest(url, options = {}, accessToken = "") {
+  const response = await fetch(url, {
     ...options,
     headers: {
       ...(options.body
         ? { "Content-Type": "application/json" }
+        : {}),
+      ...(accessToken
+        ? { Authorization: `Bearer ${accessToken}` }
         : {}),
       ...options.headers,
     },
@@ -35,45 +42,148 @@ async function apiRequest(endpoint, options = {}) {
       ? data.message.join(", ")
       : data?.message || "Terjadi kesalahan pada server.";
 
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
   return data;
 }
 
+function getStoredUser() {
+  try {
+    const storedUser = sessionStorage.getItem(USER_KEY);
+    return storedUser ? JSON.parse(storedUser) : null;
+  } catch {
+    return null;
+  }
+}
+
 function App() {
+  const [accessToken, setAccessToken] = useState(
+    () => sessionStorage.getItem(TOKEN_KEY) || ""
+  );
+
+  const [user, setUser] = useState(getStoredUser);
+
   const [tasks, setTasks] = useState([]);
   const [activeFilter, setActiveFilter] = useState("Semua");
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(
+    () => Boolean(sessionStorage.getItem(TOKEN_KEY))
+  );
+
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
 
   useEffect(() => {
-    async function fetchTasks() {
-      try {
-        const data = await apiRequest("");
+    if (!accessToken) {
+      setTasks([]);
+      setIsLoading(false);
+      return;
+    }
 
-        setTasks(data);
-        setLoadError("");
+    let cancelled = false;
+
+    async function fetchTasks() {
+      setIsLoading(true);
+      setLoadError("");
+
+      try {
+        const data = await apiRequest(
+          `${API_URL}/tasks`,
+          {},
+          accessToken
+        );
+
+        if (!cancelled) {
+          setTasks(data);
+        }
       } catch (error) {
-        setLoadError(error.message);
+        if (!cancelled) {
+          if (error.status === 401) {
+            sessionStorage.removeItem(TOKEN_KEY);
+            sessionStorage.removeItem(USER_KEY);
+
+            setAccessToken("");
+            setUser(null);
+            setTasks([]);
+            setLoadError("");
+          } else {
+            setLoadError(error.message);
+          }
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     }
 
     fetchTasks();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken]);
+
+  async function handleLogin(credentials) {
+    const result = await apiRequest(
+      `${API_URL}/auth/login`,
+      {
+        method: "POST",
+        body: JSON.stringify(credentials),
+      }
+    );
+
+    if (!result.accessToken) {
+      throw new Error("Access token tidak ditemukan.");
+    }
+
+    sessionStorage.setItem(TOKEN_KEY, result.accessToken);
+    sessionStorage.setItem(USER_KEY, JSON.stringify(result.user));
+
+    setUser(result.user);
+    setAccessToken(result.accessToken);
+    setActionError("");
+    setLoadError("");
+    setActiveFilter("Semua");
+  }
+
+  async function handleRegister(registerData) {
+    return apiRequest(
+      `${API_URL}/auth/register`,
+      {
+        method: "POST",
+        body: JSON.stringify(registerData),
+      }
+    );
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+
+    setAccessToken("");
+    setUser(null);
+    setTasks([]);
+    setActiveFilter("Semua");
+    setLoadError("");
+    setActionError("");
+  }
 
   async function handleAddTask(newTask) {
     setActionError("");
 
     try {
-      const createdTask = await apiRequest("", {
-        method: "POST",
-        body: JSON.stringify(newTask),
-      });
+      const createdTask = await apiRequest(
+        `${API_URL}/tasks`,
+        {
+          method: "POST",
+          body: JSON.stringify(newTask),
+        },
+        accessToken
+      );
 
       setTasks((currentTasks) => [
         createdTask,
@@ -91,12 +201,16 @@ function App() {
     setActionError("");
 
     try {
-      const updatedTask = await apiRequest(`/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          status: newStatus,
-        }),
-      });
+      const updatedTask = await apiRequest(
+        `${API_URL}/tasks/${id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            status: newStatus,
+          }),
+        },
+        accessToken
+      );
 
       setTasks((currentTasks) =>
         currentTasks.map((task) =>
@@ -112,9 +226,13 @@ function App() {
     setActionError("");
 
     try {
-      await apiRequest(`/${id}`, {
-        method: "DELETE",
-      });
+      await apiRequest(
+        `${API_URL}/tasks/${id}`,
+        {
+          method: "DELETE",
+        },
+        accessToken
+      );
 
       setTasks((currentTasks) =>
         currentTasks.filter((task) => task.id !== id)
@@ -131,9 +249,21 @@ function App() {
           (task) => task.status === activeFilter
         );
 
+  if (!accessToken) {
+    return (
+      <AuthPage
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
-      <AppHeader />
+      <AppHeader
+        user={user}
+        onLogout={handleLogout}
+      />
 
       <main className="container" id="dashboard">
         <section className="welcome-section">
