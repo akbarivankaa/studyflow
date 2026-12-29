@@ -172,6 +172,17 @@ function App() {
     setActionError("");
   }
 
+  async function handleParseTask(description) {
+    return apiRequest(
+      `${API_URL}/ai/parse-task`,
+      {
+        method: "POST",
+        body: JSON.stringify({ description }),
+      },
+      accessToken
+    );
+  }
+
   async function handleAddTask(newTask) {
     setActionError("");
 
@@ -293,7 +304,10 @@ function App() {
 
         <section className="workspace">
           <aside className="form-panel">
-            <TaskForm onAddTask={handleAddTask} />
+            <TaskForm
+              onAddTask={handleAddTask}
+              onParseTask={handleParseTask}
+            />
 
             <div className="tip-card">
               <span>💡</span>
