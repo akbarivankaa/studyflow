@@ -1,4 +1,3 @@
-
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import helmet from "helmet";
@@ -9,8 +8,15 @@ async function bootstrap() {
 
   app.use(helmet());
 
+  const allowedOrigins = (
+    process.env.CORS_ORIGIN ?? "http://localhost:5173"
+  )
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: "http://localhost:5173",
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
   });
