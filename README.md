@@ -1,292 +1,299 @@
-# StudyFlow - Student Task Management
+# StudyFlow - Aplikasi Manajemen Tugas Perkuliahan
 
-StudyFlow merupakan aplikasi manajemen tugas perkuliahan yang dikembangkan untuk membantu mahasiswa mengatur dan memantau tugas akademik. Melalui aplikasi ini, pengguna dapat menambahkan tugas, melihat daftar tugas, mengatur prioritas, memperbarui status pengerjaan, dan menghapus tugas.
+StudyFlow merupakan aplikasi manajemen tugas perkuliahan berbasis web yang dikembangkan untuk membantu mahasiswa mengatur, memantau, dan mengelola tugas akademik. Aplikasi ini menyediakan fitur autentikasi pengguna, pengelolaan tugas, serta integrasi AI untuk membantu membuat draf tugas berdasarkan deskripsi dalam bahasa alami.
 
-Proyek ini dikembangkan secara bertahap sebagai aplikasi fullstack dalam rangka memenuhi tugas perkuliahan. Pada BAB 9, backend dibangun menggunakan NestJS dengan penyimpanan data sementara menggunakan array. Selanjutnya, pada BAB 10, backend dikembangkan dengan mengintegrasikan PostgreSQL dan Prisma ORM agar data tugas dapat disimpan secara permanen.
+Proyek ini dikembangkan secara bertahap sebagai bagian dari tugas perkuliahan, mulai dari pengembangan REST API, integrasi database PostgreSQL, autentikasi JWT, fitur AI, hingga deployment ke lingkungan production.
 
-## Identitas Proyek
+## Informasi Proyek
 
 | Informasi | Keterangan |
 |---|---|
 | Nama Proyek | StudyFlow |
 | Nama Mahasiswa | Muhammad Akbar Ivanka |
 | NIM | 103122400069 |
-| Materi | BAB 9 - NestJS Dasar + Struktur MVC |
-| Materi Lanjutan | BAB 10 - Implementasi REST API + PostgreSQL + ORM (Prisma) |
+| Frontend | React + Vite |
+| Backend | NestJS + TypeScript |
+| Database | PostgreSQL |
+| ORM | Prisma 7 |
+| AI Provider | Google Gemini |
+| Frontend Hosting | Vercel |
+| Backend Hosting | Vercel |
+| Database Hosting | Neon |
+
+## Demo Aplikasi
+
+| Komponen | URL |
+|---|---|
+| Frontend | https://studyflow-frontend-zeta.vercel.app/ |
+| Backend | https://studyflow-backend-eta.vercel.app/ |
+| Repository | https://github.com/akbarivankaa/studyflow |
 
 ## Teknologi yang Digunakan
 
 **Frontend**
-- React.js
-- Vite
+- React 19
+- Vite 8
 - JavaScript
 - CSS
+- Fetch API
 
 **Backend**
-- NestJS
+- NestJS 12
+- Node.js 24
 - TypeScript
-- Node.js
+- JWT Authentication
+- bcrypt
 - class-validator
-- REST API
+- Helmet
+- Google GenAI SDK
 
 **Database dan ORM**
 - PostgreSQL
 - Prisma ORM 7.10.1
 - Prisma Client
+- PostgreSQL Driver Adapter
+
+**Layanan Deployment**
+- Vercel untuk frontend dan backend.
+- Neon untuk database PostgreSQL production.
 
 ## Fitur Aplikasi
 
-1. Menambahkan tugas perkuliahan.
-2. Menampilkan seluruh daftar tugas.
-3. Mengambil detail tugas berdasarkan ID.
-4. Memperbarui data dan status pengerjaan tugas.
-5. Menghapus tugas.
-6. Memfilter tugas berdasarkan status pengerjaan.
-7. Menampilkan deadline dan tingkat prioritas.
-8. Menampilkan ringkasan jumlah tugas berdasarkan status.
-9. Menyimpan data tugas secara permanen menggunakan PostgreSQL.
+1. Registrasi akun dan login menggunakan autentikasi JWT.
+2. Pengamanan endpoint menggunakan JWT Guard.
+3. Menambahkan tugas perkuliahan.
+4. Menampilkan daftar dan detail tugas.
+5. Memperbarui informasi dan status pengerjaan tugas.
+6. Menghapus tugas.
+7. Memfilter tugas berdasarkan status dan prioritas.
+8. Menampilkan ringkasan jumlah tugas.
+9. Menyimpan data pengguna dan tugas secara permanen di PostgreSQL.
+10. Membuat draf tugas menggunakan bantuan AI Gemini.
 
-## Struktur Backend
+## Integrasi AI Gemini
 
-Backend StudyFlow menggunakan NestJS dengan resource utama `Tasks`. Kode backend dibagi menjadi beberapa komponen agar setiap bagian memiliki tanggung jawab masing-masing.
+StudyFlow memiliki fitur AI Task Generator yang membantu pengguna mengubah deskripsi tugas dalam bahasa alami menjadi data terstruktur.
 
-- **Controller:** Menerima request HTTP dan meneruskannya ke Service.
-- **Service:** Mengelola logika aplikasi dan operasi CRUD.
-- **Entity:** Merepresentasikan struktur data tugas.
-- **DTO (Data Transfer Object):** Mengatur data yang diterima serta validasi input.
-- **Module:** Mengelompokkan komponen dan mengatur dependency injection.
-- **PrismaService:** Menghubungkan NestJS dengan Prisma Client dan PostgreSQL.
-- **PrismaModule:** Menyediakan PrismaService agar dapat digunakan oleh modul lain.
+Pengguna dapat memasukkan deskripsi tugas, kemudian backend mengirimkan permintaan ke Google Gemini. Hasilnya dinormalisasi menjadi beberapa field, yaitu:
 
-## Struktur Data Task
+- Judul tugas.
+- Mata kuliah.
+- Deadline.
+- Prioritas.
 
-Entitas utama yang dikelola backend adalah `Task`, dengan tujuh field berikut:
+Hasil AI hanya digunakan untuk mengisi formulir sebagai draf. Pengguna tetap harus memeriksa dan mengonfirmasi data sebelum menyimpannya ke database.
 
-| Field | Tipe Data Prisma | Deskripsi |
-|---|---|---|
-| `id` | Int | Identitas unik tugas |
-| `title` | String | Judul tugas |
-| `course` | String | Nama mata kuliah |
-| `deadline` | String | Tenggat pengerjaan |
-| `priority` | String | Tingkat prioritas |
-| `status` | String | Status pengerjaan |
-| `createdAt` | DateTime | Waktu pembuatan tugas |
+Endpoint AI:
 
-Prioritas tugas terdiri dari `Rendah`, `Sedang`, dan `Tinggi`.
+`POST /ai/parse-task`
 
-Status pengerjaan terdiri dari `Belum dikerjakan`, `Sedang dikerjakan`, dan `Selesai`.
+Endpoint ini dilindungi JWT dan menggunakan validasi input melalui DTO.
 
-Status awal tugas secara otomatis diatur menjadi `Belum dikerjakan` apabila pengguna tidak menentukan status saat membuat tugas.
+API key Gemini disimpan sebagai environment variable backend dan tidak diletakkan di frontend.
 
-## Implementasi PostgreSQL dan Prisma ORM
+## Autentikasi dan Keamanan
 
-Pada BAB 10, penyimpanan data yang sebelumnya menggunakan array di dalam memori diganti dengan PostgreSQL melalui Prisma ORM.
+Sistem autentikasi menggunakan JSON Web Token (JWT) untuk melindungi akses terhadap data tugas.
 
-Implementasi dilakukan melalui beberapa tahapan:
+Implementasi keamanan mencakup:
 
-1. Menyiapkan PostgreSQL lokal dan membuat database `studyflow_db`.
-2. Membuat model `Task` pada file `prisma/schema.prisma`.
-3. Mengatur koneksi database melalui file `.env` dan `prisma7.config.ts`.
-4. Membuat migrasi awal menggunakan Prisma Migrate.
-5. Menghasilkan Prisma Client berdasarkan model yang telah dibuat.
-6. Membuat `PrismaService` dan `PrismaModule` sebagai penghubung NestJS dengan database.
-7. Mengintegrasikan PrismaService ke dalam TasksModule dan TasksService.
-8. Mengganti penyimpanan array dengan operasi database menggunakan Prisma Client.
-
-Dengan implementasi ini, data tugas tidak lagi hanya disimpan sementara di memori aplikasi, tetapi tersimpan secara permanen di PostgreSQL.
-
-## Implementasi CRUD
-
-Seluruh operasi CRUD dikelola melalui `TasksService` dengan menggunakan Prisma Client.
-
-| Operasi | Prisma Client | Fungsi |
-|---|---|---|
-| Create | `create()` | Menambahkan tugas baru |
-| Read All | `findMany()` | Mengambil seluruh data tugas |
-| Read One | `findUnique()` | Mengambil tugas berdasarkan ID |
-| Update | `update()` | Memperbarui data tugas |
-| Delete | `delete()` | Menghapus tugas berdasarkan ID |
-| Validasi Duplikat | `findFirst()` | Memeriksa kesamaan judul dan mata kuliah |
-
-Pemeriksaan duplikasi dilakukan dengan mempertimbangkan judul dan mata kuliah tanpa membedakan huruf besar maupun kecil.
+- Password pengguna di-hash menggunakan bcrypt.
+- JWT digunakan untuk autentikasi request.
+- JWT Guard melindungi endpoint tugas dan AI.
+- ValidationPipe digunakan untuk validasi data masuk.
+- Helmet digunakan untuk pengaturan keamanan HTTP header.
+- CORS membatasi origin frontend yang diizinkan mengakses backend.
+- Secret dan API key disimpan menggunakan environment variable.
 
 ## REST API Endpoints
 
-Backend menyediakan lima endpoint utama untuk mengelola data tugas.
-
-| HTTP Method | Endpoint | Fungsi |
+| HTTP Method | Endpoint | Keterangan |
 |---|---|---|
-| GET | `/tasks` | Mengambil seluruh data tugas |
-| GET | `/tasks/:id` | Mengambil tugas berdasarkan ID |
-| POST | `/tasks` | Menambahkan tugas baru |
-| PATCH | `/tasks/:id` | Memperbarui data tugas |
+| POST | `/auth/register` | Registrasi pengguna |
+| POST | `/auth/login` | Login pengguna |
+| GET | `/tasks` | Mengambil daftar tugas |
+| GET | `/tasks/:id` | Mengambil detail tugas |
+| POST | `/tasks` | Menambahkan tugas |
+| PATCH | `/tasks/:id` | Memperbarui tugas |
 | DELETE | `/tasks/:id` | Menghapus tugas |
+| POST | `/ai/parse-task` | Membuat draf tugas dengan AI |
 
-**Base URL:** `http://localhost:3000`
+Endpoint tugas dan AI memerlukan token JWT. Endpoint autentikasi digunakan untuk registrasi dan login.
 
-## Validasi Data dan Exception Handling
+**Base URL Backend Production:**
 
-Validasi input menggunakan library `class-validator` yang diterapkan melalui `CreateTaskDto` dan `UpdateTaskDto`.
+`https://studyflow-backend-eta.vercel.app`
 
-Beberapa aturan validasi yang digunakan:
+## Database dan Prisma ORM
 
-- `@IsString()` untuk memastikan input berupa teks.
-- `@IsNotEmpty()` untuk mencegah input kosong.
-- `@MinLength()` untuk menentukan panjang minimum teks.
-- `@IsDateString()` untuk memvalidasi format tanggal.
-- `@IsIn()` untuk membatasi pilihan prioritas dan status.
-- `@IsOptional()` untuk menentukan field yang boleh tidak diisi.
+StudyFlow menggunakan PostgreSQL sebagai sistem penyimpanan data dan Prisma ORM sebagai penghubung antara backend dengan database.
 
-Seluruh validasi dijalankan secara global menggunakan `ValidationPipe` pada `main.ts`.
+Database development menggunakan PostgreSQL lokal, sedangkan database production menggunakan Neon PostgreSQL.
 
-Untuk menangani kesalahan, backend menggunakan exception bawaan NestJS:
+Koneksi database dikelola melalui environment variable:
 
-- `NotFoundException` ketika tugas yang dicari berdasarkan ID tidak ditemukan.
-- `ConflictException` ketika terdapat tugas dengan judul dan mata kuliah yang sama.
+- `DATABASE_URL` digunakan sebagai koneksi aplikasi. Pada production menggunakan koneksi pooled Neon.
+- `DIRECT_URL` digunakan untuk operasi migrasi Prisma dengan koneksi direct Neon.
 
-## Pengujian REST API dan Persistensi Data
+Migrasi database yang sudah dibuat selama pengembangan diterapkan ke production menggunakan:
 
-Pengujian dilakukan untuk memastikan setiap endpoint dapat beroperasi menggunakan Prisma Client dan PostgreSQL.
+`npx prisma migrate deploy`
+
+Dengan demikian, struktur database production mengikuti file migrasi yang tersimpan di repository.
+
+## Konfigurasi Environment Variable
+
+Aplikasi menggunakan environment variable untuk memisahkan konfigurasi development dan production.
+
+**Frontend (`StudyFlow-Frontend/.env`)**
+
+```env
+VITE_API_URL="http://localhost:3000"
+```
+
+**Backend (`studyflow-backend/.env`)**
+
+```env
+DATABASE_URL="URL_DATABASE_LOKAL"
+DIRECT_URL="URL_DATABASE_LOKAL"
+
+PORT="3000"
+CORS_ORIGIN="http://localhost:5173"
+
+JWT_SECRET="SECRET_JWT_LOKAL"
+
+GEMINI_API_KEY="API_KEY_GEMINI"
+GEMINI_MODEL="gemini-3.5-flash-lite"
+```
+
+Untuk production, nilai environment variable dikonfigurasi melalui pengaturan project Vercel. URL database Neon dan kredensial production tidak disimpan di repository.
+
+## Deployment Production
+
+StudyFlow di-deploy menggunakan layanan berikut:
+
+**Frontend**
+- Platform: Vercel
+- Root Directory: `StudyFlow-Frontend`
+- Framework: Vite
+- Build Output: `dist`
+
+**Backend**
+- Platform: Vercel
+- Root Directory: `studyflow-backend`
+- Framework: NestJS
+- Node.js: 24.x
+
+**Database**
+- Platform: Neon
+- Database Engine: PostgreSQL
+- Region: AWS Asia Pacific 1 (Singapore)
+
+Konfigurasi CORS backend mengizinkan domain frontend production agar komunikasi lintas origin dapat dilakukan.
+
+## Pengujian Production
+
+Pengujian dilakukan untuk memastikan aplikasi dapat digunakan setelah deployment.
 
 Pengujian meliputi:
 
-1. POST untuk menambahkan tugas baru.
-2. GET untuk mengambil seluruh data tugas.
-3. GET berdasarkan ID untuk mengambil detail tugas.
-4. PATCH untuk memperbarui data dan status tugas.
-5. DELETE untuk menghapus tugas.
-6. Memastikan data tetap tersedia setelah backend dihentikan dan dijalankan kembali.
-7. Memastikan data yang ditambahkan melalui frontend React tersimpan di PostgreSQL.
-8. Memastikan data yang telah dihapus tidak lagi muncul pada hasil GET.
+1. Registrasi akun pengguna.
+2. Login menggunakan akun production.
+3. Pengambilan data tugas.
+4. Penambahan tugas secara manual.
+5. Pengujian fitur AI Gemini.
+6. Penyimpanan tugas hasil AI setelah dikonfirmasi pengguna.
+7. Memastikan data tetap tersedia setelah halaman di-refresh.
+8. Memastikan data tetap tersedia setelah logout dan login kembali.
+9. Memperbarui tugas.
+10. Menghapus tugas.
+11. Memeriksa komunikasi frontend dan backend melalui tab Network browser.
 
-Hasil pengujian menunjukkan bahwa seluruh operasi CRUD berhasil dijalankan. Data juga tetap tersedia setelah server backend direstart, sehingga penyimpanan permanen melalui PostgreSQL telah berjalan.
+Hasil pengujian menunjukkan bahwa fitur utama aplikasi dapat digunakan pada domain production.
 
-## Integrasi Frontend dan Backend
+## Dokumentasi Screenshot Pekan 14
 
-Frontend React terhubung dengan backend NestJS menggunakan fungsi `fetch()` untuk mengirim dan menerima data melalui REST API.
+Bukti pengujian deployment disimpan pada folder `docs/screenshots/pekan14/`.
 
-Integrasi digunakan untuk beberapa proses pengelolaan tugas:
+| File | Keterangan |
+|---|---|
+| `01-network-cors-production.png` | Komunikasi frontend dan backend melalui Network |
+| `02-crud-tugas-production.png` | Pengujian CRUD tugas |
+| `03-ai-production.png` | Hasil AI dalam bentuk draf |
+| `04-ai-task-saved.png` | Penyimpanan tugas hasil AI |
+| `05-update-delete-production.png` | Pengujian update dan delete |
 
-- Mengambil dan menampilkan data tugas dari PostgreSQL.
-- Menambahkan tugas melalui HTTP POST.
-- Memperbarui data dan status tugas melalui HTTP PATCH.
-- Menghapus tugas melalui HTTP DELETE.
+## Cara Menjalankan Aplikasi Secara Lokal
 
-Frontend dan backend berjalan pada server yang berbeda. Konfigurasi CORS pada NestJS digunakan agar keduanya dapat saling berkomunikasi selama proses pengembangan.
+**1. Persiapan**
 
-## Cara Menjalankan Aplikasi
+Pastikan Node.js, npm, dan PostgreSQL sudah terpasang.
 
-Pastikan Node.js, npm, dan PostgreSQL sudah terpasang serta server PostgreSQL sedang berjalan.
+Buat database lokal dengan nama `studyflow_db`.
 
-### 1. Menyiapkan Database
+**2. Menjalankan Backend**
 
-Buat database PostgreSQL dengan nama:
-
-```sql
-CREATE DATABASE studyflow_db;
-```
-
-### 2. Menjalankan Backend
-
-Buka terminal dan masuk ke folder backend:
-
-```bash
+```powershell
 cd studyflow-backend
-```
-
-Instal dependensi:
-
-```bash
 npm install
 ```
 
-Buat file `.env` pada folder backend dan atur alamat koneksi database:
-
-```env
-DATABASE_URL="postgresql://postgres:PASSWORD_KAMU@localhost:5432/studyflow_db?schema=public"
-```
-
-Ganti `PASSWORD_KAMU` dengan password PostgreSQL lokal.
+Salin `.env.example` menjadi `.env`, kemudian sesuaikan konfigurasi database, JWT, dan Gemini.
 
 Generate Prisma Client:
 
-```bash
+```powershell
 npx prisma generate
 ```
 
-Jalankan migrasi database yang sudah tersedia:
+Terapkan migrasi:
 
-```bash
+```powershell
 npx prisma migrate deploy
 ```
 
 Jalankan backend:
 
-```bash
+```powershell
 npm run start:dev
 ```
 
-Backend dapat diakses melalui:
+Backend lokal berjalan pada `http://localhost:3000`.
 
-`http://localhost:3000`
+**3. Menjalankan Frontend**
 
-### 3. Menjalankan Frontend
+Buka terminal baru:
 
-Buka terminal baru dan masuk ke folder frontend:
-
-```bash
+```powershell
 cd StudyFlow-Frontend
-```
-
-Instal dependensi:
-
-```bash
 npm install
 ```
 
-Jalankan aplikasi React:
+Salin `.env.example` menjadi `.env`, kemudian sesuaikan `VITE_API_URL`.
 
-```bash
+Jalankan frontend:
+
+```powershell
 npm run dev
 ```
 
-Frontend dapat diakses melalui:
-
-`http://localhost:5173`
+Frontend lokal berjalan pada `http://localhost:5173`.
 
 ## Build Aplikasi
 
-Build backend dapat dilakukan menggunakan:
+Build backend:
 
-```bash
+```powershell
 cd studyflow-backend
 npm run build
 ```
 
-Build frontend dapat dilakukan menggunakan:
+Build frontend:
 
-```bash
+```powershell
 cd StudyFlow-Frontend
 npm run build
 ```
-
-Kedua proses build telah berhasil dijalankan selama pengembangan BAB 10.
-
-## Dokumentasi dan Screenshot
-
-Dokumentasi proses pengerjaan dan pengujian aplikasi disimpan pada folder `docs/screenshots`.
-
-Dokumentasi mencakup proses instalasi Prisma, konfigurasi database, pembuatan schema, migrasi, integrasi PrismaService, pengujian CRUD, persistensi data, serta tampilan akhir aplikasi.
-
-Screenshot tampilan aplikasi juga mencakup versi desktop dan mobile.
-
-### Tampilan Desktop
-
-![StudyFlow Desktop](docs/screenshots/bab10/14-studyflow-desktop.png)
-
-### Tampilan Mobile
-
-![StudyFlow Mobile](docs/screenshots/bab10/15-studyflow-mobile.png)
 
 ## Struktur Repository
 
@@ -299,35 +306,28 @@ StudyFlow/
 │   │   ├── components/
 │   │   ├── App.jsx
 │   │   └── index.css
-│   ├── package.json
-│   └── package-lock.json
+│   ├── .env.example
+│   └── package.json
 │
 ├── studyflow-backend/
 │   ├── prisma/
 │   │   ├── migrations/
 │   │   └── schema.prisma
 │   ├── src/
-│   │   ├── generated/
-│   │   │   └── prisma/
-│   │   ├── prisma/
-│   │   │   ├── prisma.module.ts
-│   │   │   └── prisma.service.ts
+│   │   ├── auth/
 │   │   ├── tasks/
-│   │   │   ├── dto/
-│   │   │   ├── entities/
-│   │   │   ├── tasks.controller.ts
-│   │   │   ├── tasks.service.ts
-│   │   │   └── tasks.module.ts
-│   │   ├── app.module.ts
+│   │   ├── ai/
+│   │   ├── prisma/
 │   │   └── main.ts
+│   ├── .env.example
 │   ├── prisma7.config.ts
-│   ├── package.json
-│   └── package-lock.json
+│   └── package.json
 │
 ├── docs/
+│   ├── pekan13/
 │   └── screenshots/
-│       ├── bab9/
-│       └── bab10/
+│       ├── pekan13/
+│       └── pekan14/
 │
 ├── .gitignore
 └── README.md
@@ -335,8 +335,6 @@ StudyFlow/
 
 ## Repository GitHub
 
-Source code frontend, backend, dan dokumentasi StudyFlow tersedia melalui repository berikut:
+Source code dan dokumentasi proyek StudyFlow tersedia melalui:
 
-[GitHub - akbarivankaa/studyflow](https://github.com/akbarivankaa/studyflow)
-
-Repository ini digunakan sebagai tempat penyimpanan dan pengembangan proyek StudyFlow secara berkelanjutan.
+https://github.com/akbarivankaa/studyflow
